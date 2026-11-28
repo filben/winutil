@@ -7,6 +7,7 @@ A collection of small utilities for Windows.
 | Utility | Description |
 | --- | --- |
 | [Empty Folder Cleaner](EmptyFolderCleaner/README.md) | Removes empty subfolders from a selected folder, with an optional File Explorer context-menu entry. |
+| [QuickPick](QuickPick/README.md) | Shortcut app runner |
 
 ## Getting started
 
