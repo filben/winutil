@@ -1,0 +1,14 @@
+# Build outputs
+[Bb]in/
+[Oo]bj/
+*.exe
+*.pdb
+
+# Local settings and usage history
+QuickPick.settings.xml
+QuickPick.settings.xml.tmp
+
+# IDE state
+.vs/
+*.user
+*.suo

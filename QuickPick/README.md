@@ -1,14 +1,19 @@
 # QuickPick
 
-Run QuickPick.exe from a writable folder. Windows 11 includes the required .NET Framework.
-Press Alt+Space to toggle the launcher, type part of an app name, use the arrows to select a result, and press Enter to open it. Escape hides the panel. Down with an empty query shows recent launches.
+QuickPick is a portable Windows launcher. It indexes Start menu shortcuts and scans folders you add for executables. Search results show app icons and rank frequently launched apps higher within the same match type.
 
-Right-click the tray icon for Catalog folders, Rescan catalog, Shortcut key (Alt+Space, Ctrl+Space, or Win+\), or Exit. Results show Windows icons for executables and shortcuts. QuickPick indexes Start menu shortcuts and recursively discovers EXEs in folders you add. It stores settings and launch history next to the executable.
+## Build
 
-## Rebuild
+On Windows 11, open PowerShell in the project root and run:
 
-From PowerShell in this folder on Windows:
+```powershell
+.\build.ps1
+```
 
-    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ /out:QuickPick.exe QuickPick.cs
+The script uses the C# compiler included with Windows .NET Framework. It builds `bin\QuickPick.exe` from `src\QuickPick.cs` without NuGet packages or a separate SDK. Exit any running copy of QuickPick before rebuilding over it.
 
+## Run
 
+Run `bin\QuickPick.exe` or copy it to a writable folder. Press **Alt+Space**, type part of an app name, use the arrows to move through results, and press **Enter** to launch. **Esc** hides the panel. **Down** on an empty query shows recent launches.
+
+Use the tray menu to add catalog folders, rescan, switch between **Alt+Space**, **Ctrl+Space**, and **Win+\**, or exit. QuickPick stores its settings and launch history next to the executable in `QuickPick.settings.xml`.
