@@ -31,7 +31,8 @@ public sealed class Usage
 sealed class Entry
 {
     public string Path;
-    public string Name { get { return System.IO.Path.GetFileNameWithoutExtension(Path); } }
+    public string DisplayName;
+    public string Name { get { return DisplayName ?? System.IO.Path.GetFileNameWithoutExtension(Path); } }
     public override string ToString() { return Name; }
 }
 
@@ -42,8 +43,30 @@ static class Catalog
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         Add(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), ".lnk", paths);
         Add(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), ".lnk", paths);
+        Add(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"), ".lnk", paths);
         foreach (var folder in folders) Add(folder, ".exe", paths);
-        return paths.Select(p => new Entry { Path = p }).ToList();
+        var entries = paths.Select(p => new Entry { Path = p }).ToList();
+        AddShellApps(entries);
+        return entries;
+    }
+
+    static void AddShellApps(List<Entry> entries)
+    {
+        try
+        {
+            Type shellType = Type.GetTypeFromProgID("Shell.Application");
+            dynamic shell = Activator.CreateInstance(shellType);
+            dynamic folder = shell.NameSpace("shell:AppsFolder");
+            foreach (dynamic item in folder.Items())
+            {
+                string name = item.Name;
+                string id = item.Path;
+                if (!String.IsNullOrWhiteSpace(name) && !String.IsNullOrWhiteSpace(id))
+                    entries.Add(new Entry { Path = @"shell:AppsFolder\" + id, DisplayName = name });
+            }
+        }
+        catch (COMException) { }
     }
 
     static void Add(string root, string extension, HashSet<string> paths)
@@ -431,7 +454,8 @@ sealed class Launcher : Form
         {
             using (Process.Start(new ProcessStartInfo
             {
-                FileName = entry.Path,
+                FileName = entry.Path.StartsWith("shell:AppsFolder\\", StringComparison.OrdinalIgnoreCase) ? "explorer.exe" : entry.Path,
+                Arguments = entry.Path.StartsWith("shell:AppsFolder\\", StringComparison.OrdinalIgnoreCase) ? "\"" + entry.Path + "\"" : "",
                 WorkingDirectory = Path.GetExtension(entry.Path).Equals(".exe", StringComparison.OrdinalIgnoreCase)
                     ? Path.GetDirectoryName(entry.Path) : "",
                 UseShellExecute = true
@@ -470,10 +494,40 @@ sealed class Launcher : Form
             var done = new Button { Text = "Save", DialogResult = DialogResult.OK, AutoSize = true };
             add.Click += delegate
             {
-                using (var picker = new FolderBrowserDialog { ShowNewFolderButton = false })
-                    if (picker.ShowDialog(dialog) == DialogResult.OK &&
-                        !list.Items.Cast<string>().Contains(picker.SelectedPath, StringComparer.OrdinalIgnoreCase))
-                        list.Items.Add(picker.SelectedPath);
+                using (var entry = new Form { Text = "Add folder", ClientSize = new Size(520, 105),
+                    StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog,
+                    MinimizeBox = false, MaximizeBox = false })
+                {
+                    var path = new TextBox { Left = 12, Top = 12, Width = 400 };
+                    var browse = new Button { Text = "Browse...", Left = 420, Top = 10, Width = 88 };
+                    var accept = new Button { Text = "Add", Left = 340, Top = 55, Width = 80 };
+                    var cancel = new Button { Text = "Cancel", Left = 428, Top = 55, Width = 80, DialogResult = DialogResult.Cancel };
+                    browse.Click += delegate
+                    {
+                        using (var picker = new FolderBrowserDialog { ShowNewFolderButton = false })
+                        {
+                            if (Directory.Exists(path.Text)) picker.SelectedPath = path.Text;
+                            if (picker.ShowDialog(entry) == DialogResult.OK) path.Text = picker.SelectedPath;
+                        }
+                    };
+                    accept.Click += delegate
+                    {
+                        string folder = Environment.ExpandEnvironmentVariables(path.Text.Trim().Trim('"'));
+                        if (!Directory.Exists(folder))
+                        {
+                            MessageBox.Show(entry, "Enter an existing folder path.", "Add folder");
+                            return;
+                        }
+                        folder = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar);
+                        if (folder.EndsWith(":")) folder += Path.DirectorySeparatorChar;
+                        if (!list.Items.Cast<string>().Contains(folder, StringComparer.OrdinalIgnoreCase)) list.Items.Add(folder);
+                        entry.DialogResult = DialogResult.OK;
+                    };
+                    entry.Controls.AddRange(new Control[] { path, browse, accept, cancel });
+                    entry.AcceptButton = accept;
+                    entry.CancelButton = cancel;
+                    entry.ShowDialog(dialog);
+                }
             };
             remove.Click += delegate { if (list.SelectedIndex >= 0) list.Items.RemoveAt(list.SelectedIndex); };
             buttons.Controls.AddRange(new Control[] { add, remove, done });
